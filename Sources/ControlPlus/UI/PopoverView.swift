@@ -4,12 +4,7 @@ struct PopoverView: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Control+").font(.headline)
-                Spacer()
-            }
-
+        VStack(alignment: .leading, spacing: 14) {
             if state.displayToolEnabled {
                 DisplaySection()
             }
@@ -18,37 +13,25 @@ struct PopoverView: View {
                 AudioSection()
             }
             if !state.displayToolEnabled && !state.audioToolEnabled {
-                Text("All tools are turned off. Enable one in Settings below.")
+                Text("All tools are off.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-
             Divider()
             FooterView()
         }
-        .padding(14)
-        .frame(width: 320)
+        .padding(16)
+        .frame(width: 300)
     }
 }
 
-struct SectionHeader: View {
-    let title: String
-    let systemImage: String
+/// Bold row title, matching Control Center's module labels.
+struct RowTitle: View {
+    let text: String
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-    }
-}
-
-struct PercentLabel: View {
-    let value: Double
-
-    var body: some View {
-        Text("\(Int((value * 100).rounded()))%")
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .frame(width: 36, alignment: .trailing)
+        Text(text)
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
     }
 }

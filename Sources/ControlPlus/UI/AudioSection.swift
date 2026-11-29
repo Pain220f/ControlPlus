@@ -6,42 +6,38 @@ struct AudioSection: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Apps", systemImage: "speaker.wave.2")
-
+        VStack(alignment: .leading, spacing: 14) {
             if audio.permission == .denied {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Text("System Audio Recording permission is off. Per-app volume needs it.")
+                    Text("Audio permission needed").font(.caption)
+                    Spacer()
+                    Button("Open Settings") { state.openAudioCaptureSettings() }
+                        .buttonStyle(.link)
                         .font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button("Open") { state.openAudioCaptureSettings() }
-                        .controlSize(.small)
                 }
             }
-
             if let error = audio.lastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.caption).foregroundStyle(.red)
             }
 
             if audio.rows.isEmpty {
-                Text("No apps are playing audio.")
-                    .font(.callout)
+                Text("No apps playing audio")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+            } else if audio.rows.count > 4 {
+                ScrollView(showsIndicators: false) { list }
+                    .frame(height: 230)
             } else {
-                ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(audio.rows) { row in
-                            AppVolumeRow(row: row)
-                        }
-                    }
-                }
-                .frame(maxHeight: 260)
-                .fixedSize(horizontal: false, vertical: audio.rows.count <= 5)
+                list
+            }
+        }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(audio.rows) { row in
+                AppVolumeRow(row: row)
             }
         }
     }
@@ -52,35 +48,22 @@ private struct AppVolumeRow: View {
     let row: AudioMixer.Row
 
     var body: some View {
-        HStack(spacing: 8) {
-            AppIcon(pid: row.id)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(row.name)
-                    .font(.callout)
-                    .lineLimit(1)
-                    .help(row.bundleID ?? row.name)
-                Slider(
-                    value: Binding(
-                        get: { row.volume },
-                        set: { audio.setVolume($0, for: row.id) }
-                    ),
-                    in: 0...1
-                )
-                .controlSize(.small)
-                .disabled(row.muted)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                AppIcon(pid: row.id)
+                RowTitle(text: row.name)
             }
-            Button {
-                audio.toggleMute(for: row.id)
-            } label: {
-                Image(systemName: row.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .foregroundStyle(row.muted ? Color.red : Color.secondary)
-                    .frame(width: 18)
-            }
-            .buttonStyle(.plain)
-            .help(row.muted ? "Unmute" : "Mute")
-            PercentLabel(value: row.muted ? 0 : row.volume)
-                .onTapGesture(count: 2) { audio.reset(row.id) }
-                .help("Double-click to reset to 100%")
+            .help("Double-click to reset to 100%")
+            .onTapGesture(count: 2) { audio.reset(row.id) }
+
+            ControlSlider(
+                value: row.muted ? 0 : row.volume,
+                leadingSymbol: row.muted ? "speaker.slash.fill" : "speaker.fill",
+                trailingSymbol: "speaker.wave.3.fill",
+                dimmed: row.muted,
+                onLeadingTap: { audio.toggleMute(for: row.id) },
+                onChange: { audio.setVolume($0, for: row.id) }
+            )
         }
     }
 }
@@ -93,11 +76,12 @@ private struct AppIcon: View {
         if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
             Image(nsImage: icon)
                 .resizable()
-                .frame(width: 22, height: 22)
+                .frame(width: 16, height: 16)
         } else {
             Image(systemName: "app.dashed")
-                .frame(width: 22, height: 22)
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+                .frame(width: 16, height: 16)
         }
     }
 }

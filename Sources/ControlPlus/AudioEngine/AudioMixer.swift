@@ -80,6 +80,7 @@ final class AudioMixer: ObservableObject {
     func setVolume(_ volume: Double, for pid: pid_t) {
         var o = overrides[pid] ?? Override()
         o.volume = min(max(volume, 0), 1)
+        o.muted = false // dragging the slider unmutes, like the system volume slider
         overrides[pid] = o
         apply(pid)
     }

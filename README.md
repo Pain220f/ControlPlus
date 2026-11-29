@@ -2,7 +2,8 @@
 
 A native macOS menu bar utility for Apple Silicon (macOS 14.2+) that controls:
 
-- **External monitor brightness** over DDC/CI (hardware backlight, not a software overlay)
+- **Display brightness** for the built-in panel (same path as Control Center) and external
+  monitors over DDC/CI (hardware backlight, not a software overlay)
 - **Per-app volume** with mute, using Core Audio process taps (no virtual audio driver)
 
 No third-party dependencies and no network access. It runs as a menu-bar-only agent (`LSUIElement`).

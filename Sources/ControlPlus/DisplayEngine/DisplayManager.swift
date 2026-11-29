@@ -10,6 +10,8 @@ final class DisplayManager: ObservableObject {
         /// 0...1
         var brightness: Double
         var maximum: UInt16
+        /// Built-in panels go through DisplayServices instead of DDC/CI.
+        var isBuiltIn = false
     }
 
     @Published private(set) var displays: [Display] = []
@@ -43,16 +45,25 @@ final class DisplayManager: ObservableObject {
     }
 
     func setBrightness(_ value: Double, for id: CGDirectDisplayID) {
-        guard let index = displays.firstIndex(where: { $0.id == id }), let service = services[id] else { return }
+        guard let index = displays.firstIndex(where: { $0.id == id }) else { return }
         let clamped = min(max(value, 0), 1)
         displays[index].brightness = clamped
+        if displays[index].isBuiltIn {
+            DisplayServices.setBrightness(id, clamped)
+            return
+        }
+        guard let service = services[id] else { return }
         let raw = UInt16((clamped * Double(displays[index].maximum)).rounded())
         ddc.enqueueWrite(service, display: id, code: .brightness, value: raw)
     }
 
     /// Re-read current values (the user may have changed them with the monitor's own OSD).
     func refreshBrightness() {
-        guard isRunning, !isScanning else { return }
+        guard isRunning else { return }
+        for index in displays.indices where displays[index].isBuiltIn {
+            if let value = DisplayServices.brightness(displays[index].id) { displays[index].brightness = value }
+        }
+        guard !isScanning else { return }
         let generation = scanGeneration
         for (id, service) in services {
             ddc.run { [weak self] in
@@ -73,7 +84,7 @@ final class DisplayManager: ObservableObject {
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
               let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-              let display = displays.first(where: { $0.id == number.uint32Value })
+              let display = displays.first(where: { $0.id == number.uint32Value && !$0.isBuiltIn })
         else { return false }
 
         let step = 1.0 / 16.0
@@ -102,9 +113,16 @@ final class DisplayManager: ObservableObject {
             return (number.uint32Value, screen.localizedName)
         }, uniquingKeysWith: { first, _ in first })
 
+        // Built-in panels need no I2C probing, so they appear immediately.
+        let builtIn = DisplayMatcher.onlineDisplays(builtIn: true).compactMap { id -> Display? in
+            guard let value = DisplayServices.brightness(id) else { return nil }
+            return Display(id: id, name: names[id] ?? "Built-in Display", brightness: value, maximum: 100, isBuiltIn: true)
+        }
+        displays = builtIn + displays.filter { !$0.isBuiltIn && !builtIn.map(\.id).contains($0.id) }
+
         ddc.run { [weak self] in
             let matches = DisplayMatcher.match(DisplayMatcher.externalCandidates(),
-                                               to: DisplayMatcher.onlineExternalDisplays())
+                                               to: DisplayMatcher.onlineDisplays(builtIn: false))
             var found: [(Display, DDCService)] = []
             for match in matches {
                 let service = DDCService(service: match.service)
@@ -123,7 +141,7 @@ final class DisplayManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.isRunning, self.scanGeneration == generation else { return }
                 self.services = Dictionary(found.map { ($0.0.id, $0.1) }, uniquingKeysWith: { first, _ in first })
-                self.displays = found.map(\.0).sorted { $0.name < $1.name }
+                self.displays = self.displays.filter(\.isBuiltIn) + found.map(\.0).sorted { $0.name < $1.name }
                 self.ddc.cancelWrites(except: Set(self.services.keys))
                 self.isScanning = false
             }

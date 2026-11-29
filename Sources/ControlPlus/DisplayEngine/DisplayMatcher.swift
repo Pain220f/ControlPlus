@@ -95,12 +95,14 @@ enum DisplayMatcher {
         return matches
     }
 
-    static func onlineExternalDisplays() -> [CGDirectDisplayID] {
+    static func onlineDisplays(builtIn: Bool) -> [CGDirectDisplayID] {
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetOnlineDisplayList(count, &ids, &count) == .success else { return [] }
-        return ids.prefix(Int(count)).filter { CGDisplayIsBuiltin($0) == 0 && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay }
+        return ids.prefix(Int(count)).filter {
+            (CGDisplayIsBuiltin($0) != 0) == builtIn && CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay
+        }
     }
 
     // MARK: - IORegistry helpers
