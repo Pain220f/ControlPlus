@@ -48,5 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         popover.contentViewController = nil
+        // The torn-down view tree leaves free pages inside malloc; hand them back to the OS once
+        // SwiftUI/AppKit have finished their deferred releases.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard self?.popover.isShown == false else { return }
+            malloc_zone_pressure_relief(nil, 0)
+        }
     }
 }

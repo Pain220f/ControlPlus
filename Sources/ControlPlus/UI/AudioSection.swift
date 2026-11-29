@@ -73,9 +73,8 @@ private struct AppIcon: View {
     let pid: pid_t
 
     var body: some View {
-        if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
+        if let icon = Self.smallIcon(for: pid) {
             Image(nsImage: icon)
-                .resizable()
                 .frame(width: 16, height: 16)
         } else {
             Image(systemName: "app.dashed")
@@ -83,5 +82,24 @@ private struct AppIcon: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16, height: 16)
         }
+    }
+
+    /// Renders a 16 pt (32 px @2x) bitmap so the full multi-resolution icon (up to 1024 px)
+    /// is never kept around just to be drawn tiny.
+    private static func smallIcon(for pid: pid_t) -> NSImage? {
+        guard let source = NSRunningApplication(processIdentifier: pid)?.icon else { return nil }
+        let size = NSSize(width: 16, height: 16)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        source.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .copy, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
+        return image
     }
 }
