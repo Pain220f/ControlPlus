@@ -38,7 +38,7 @@ Sources/ControlPlus/
   AudioEngine/    HAL helpers, process monitor, ProcessTap (tap + private aggregate + IOProc),
                   GainProcessor (real-time smoothed gain), tap manager, permission check, AudioMixer
   UI/             SwiftUI popover, display and app sections, settings/permissions footer
-Resources/        Info.plist, entitlements
+Resources/        Info.plist, entitlements, AppIcon.icns (regenerate: swift scripts/make-icon.swift)
 ```
 
 ## How it works

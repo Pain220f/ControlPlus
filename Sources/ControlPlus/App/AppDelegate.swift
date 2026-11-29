@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Control+")
+            let image = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: "Control+")
             image?.isTemplate = true
             button.image = image
             button.action = #selector(togglePopover(_:))

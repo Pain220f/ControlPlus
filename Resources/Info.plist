@@ -8,6 +8,8 @@
 	<string>Control+</string>
 	<key>CFBundleExecutable</key>
 	<string>ControlPlus</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.controlplus.ControlPlus</string>
 	<key>CFBundleInfoDictionaryVersion</key>
