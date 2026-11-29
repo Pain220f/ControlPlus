@@ -20,6 +20,23 @@ enum DisplayServices {
         return unsafeBitCast(symbol, to: SetFn.self)
     }()
 
+    /// Lowest backlight level the slider can reach. At 0 the built-in panel's backlight switches
+    /// fully off and the screen goes black; 1/16 is the dimmest step the brightness keys use
+    /// before "off", so it is always visible.
+    static let minimumVisibleBrightness = 1.0 / 16.0
+
+    /// Slider position (0...1) for a backlight level; anything at or below the floor reads as 0.
+    static func sliderValue(forBacklight level: Double) -> Double {
+        let floor = minimumVisibleBrightness
+        return min(max((level - floor) / (1 - floor), 0), 1)
+    }
+
+    /// Backlight level for a slider position: the slider's far left is the floor, never "off".
+    static func backlight(forSlider value: Double) -> Double {
+        let floor = minimumVisibleBrightness
+        return floor + min(max(value, 0), 1) * (1 - floor)
+    }
+
     /// 0...1, or nil when the display's brightness is not controllable this way.
     static func brightness(_ display: CGDirectDisplayID) -> Double? {
         guard let getFn else { return nil }

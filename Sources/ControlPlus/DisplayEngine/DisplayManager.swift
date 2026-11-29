@@ -50,7 +50,7 @@ final class DisplayManager: ObservableObject {
         let clamped = min(max(value, 0), 1)
         displays[index].brightness = clamped
         if displays[index].isBuiltIn {
-            DisplayServices.setBrightness(id, clamped)
+            DisplayServices.setBrightness(id, DisplayServices.backlight(forSlider: clamped))
             return
         }
         guard let service = services[id] else { return }
@@ -62,7 +62,9 @@ final class DisplayManager: ObservableObject {
     func refreshBrightness() {
         guard isRunning else { return }
         for index in displays.indices where displays[index].isBuiltIn {
-            if let value = DisplayServices.brightness(displays[index].id) { displays[index].brightness = value }
+            if let value = DisplayServices.brightness(displays[index].id) {
+                displays[index].brightness = DisplayServices.sliderValue(forBacklight: value)
+            }
         }
         guard !isScanning else { return }
         let generation = scanGeneration
@@ -117,7 +119,8 @@ final class DisplayManager: ObservableObject {
         // Built-in panels need no I2C probing, so they appear immediately.
         let builtIn = DisplayMatcher.onlineDisplays(builtIn: true).compactMap { id -> Display? in
             guard let value = DisplayServices.brightness(id) else { return nil }
-            return Display(id: id, name: names[id] ?? "Built-in Display", brightness: value, maximum: 100, isBuiltIn: true)
+            return Display(id: id, name: names[id] ?? "Built-in Display",
+                           brightness: DisplayServices.sliderValue(forBacklight: value), maximum: 100, isBuiltIn: true)
         }
         displays = builtIn + displays.filter { !$0.isBuiltIn && !builtIn.map(\.id).contains($0.id) }
 
