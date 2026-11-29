@@ -6,16 +6,24 @@ import Foundation
 final class GainState {
     private let storage: UnsafeMutablePointer<Float> // [0] target, [1] current (IO thread only)
 
-    init(gain: Float) {
+    /// `fadeIn` starts output at silence and ramps to `gain` over the first buffer, so a tap
+    /// that replaces another one never overlaps it at full level.
+    init(gain: Float, fadeIn: Bool = false) {
         storage = .allocate(capacity: 2)
-        storage.initialize(repeating: gain, count: 2)
+        storage.initialize(to: Self.sanitize(gain))
+        (storage + 1).initialize(to: fadeIn ? 0 : Self.sanitize(gain))
+    }
+
+    /// NaN / infinity never reach the audio thread.
+    static func sanitize(_ value: Float) -> Float {
+        value.isFinite ? min(max(value, 0), 1) : 0
     }
 
     deinit { storage.deallocate() }
 
     var target: Float {
         get { storage[0] }
-        set { storage[0] = min(max(newValue, 0), 1) }
+        set { storage[0] = Self.sanitize(newValue) }
     }
 
     fileprivate var current: Float {
@@ -28,16 +36,19 @@ enum GainProcessor {
     /// Copies the tap's audio to the output device with a per-sample linear gain ramp from the
     /// previous gain to the target, so slider moves and mute never click.
     ///
-    /// - Parameter skipInputBuffers: input buffers that belong to the output device's own input
-    ///   streams (e.g. a headset mic); the tap's buffers come after them.
+    /// - Parameter tapBufferCount: how many buffers the tap delivers. Taps are always the last
+    ///   input streams of the aggregate, after any input streams of the output device itself
+    ///   (e.g. a headset mic). Counting from the end keeps this correct even if the device adds
+    ///   or removes input streams later, so device input is never played back by mistake.
     static func process(
         input: UnsafePointer<AudioBufferList>,
         output: UnsafeMutablePointer<AudioBufferList>,
-        skipInputBuffers: Int,
+        tapBufferCount: Int,
         state: GainState
     ) {
         let inList = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
         let outList = UnsafeMutableAudioBufferListPointer(output)
+        let skipInputBuffers = max(inList.count - max(tapBufferCount, 0), 0)
         let tapBuffers = inList.count - skipInputBuffers
         let target = state.target
         let start = state.current

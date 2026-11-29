@@ -13,6 +13,10 @@ final class ProcessTapManager {
     }
 
     /// Creates, updates or rebuilds the tap for `pid`. Gain-only changes never touch Core Audio objects.
+    ///
+    /// A rebuild creates the replacement first and only then destroys the old tap, so the app is
+    /// never briefly unmuted at 100%. If the replacement fails, the old tap is kept: the app stays
+    /// at its reduced level (or silent) rather than becoming loud.
     func setGain(_ gain: Float, for pid: pid_t, processObjects: [AudioObjectID]) throws {
         if let tap = taps[pid],
            tap.processObjects == processObjects,
@@ -20,8 +24,10 @@ final class ProcessTapManager {
             tap.targetGain = gain
             return
         }
-        remove(pid)
-        taps[pid] = try ProcessTap(processObjects: processObjects, gain: gain)
+        let old = taps[pid]
+        let replacement = try ProcessTap(processObjects: processObjects, gain: gain, fadeIn: old != nil)
+        taps[pid] = replacement
+        old?.invalidate()
     }
 
     func remove(_ pid: pid_t) {
@@ -33,19 +39,16 @@ final class ProcessTapManager {
         taps.removeAll()
     }
 
-    /// Rebuilds every tap against the current default output device.
-    /// Returns the PIDs whose tap could not be recreated (those apps play at 100% again).
+    /// Rebuilds every tap against the current default output device, replacement first.
+    /// Returns the PIDs whose tap could not be moved; those keep their old tap, so they stay
+    /// quiet (never louder) until the user resets them.
     @discardableResult
     func rebuildAll() -> [pid_t: Error] {
         var failures: [pid_t: Error] = [:]
-        let current = taps
-        taps.removeAll()
-        for (pid, tap) in current {
-            let gain = tap.targetGain
-            let objects = tap.processObjects
-            tap.invalidate()
+        for (pid, old) in taps {
             do {
-                taps[pid] = try ProcessTap(processObjects: objects, gain: gain)
+                taps[pid] = try ProcessTap(processObjects: old.processObjects, gain: old.targetGain, fadeIn: true)
+                old.invalidate()
             } catch {
                 failures[pid] = error
             }

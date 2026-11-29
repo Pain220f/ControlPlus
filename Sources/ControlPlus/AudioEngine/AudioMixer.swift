@@ -79,7 +79,7 @@ final class AudioMixer: ObservableObject {
 
     func setVolume(_ volume: Double, for pid: pid_t) {
         var o = overrides[pid] ?? Override()
-        o.volume = min(max(volume, 0), 1)
+        o.volume = volume.isFinite ? min(max(volume, 0), 1) : 1
         o.muted = false // dragging the slider unmutes, like the system volume slider
         overrides[pid] = o
         apply(pid)
@@ -175,7 +175,12 @@ final class AudioMixer: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let failures = self.taps.rebuildAll()
-            self.lastError = failures.values.first?.localizedDescription
+            if let pid = failures.keys.first {
+                let name = self.apps[pid]?.name ?? "An app"
+                self.lastError = "\(name) couldn't move to the new output. Double-click its name to reset."
+            } else {
+                self.lastError = nil
+            }
         }
         rebuildWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)

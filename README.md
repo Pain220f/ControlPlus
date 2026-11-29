@@ -17,7 +17,7 @@ scripts/build-app.sh          # -> build/ControlPlus.app (ad-hoc signed)
 open build/ControlPlus.app
 ```
 
-To sign with a Developer ID and the Hardened Runtime:
+Every build is signed with the Hardened Runtime, which blocks code injection. To sign with a Developer ID instead of ad-hoc:
 
 ```bash
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/build-app.sh

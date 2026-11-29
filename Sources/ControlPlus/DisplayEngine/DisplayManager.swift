@@ -46,6 +46,7 @@ final class DisplayManager: ObservableObject {
 
     func setBrightness(_ value: Double, for id: CGDirectDisplayID) {
         guard let index = displays.firstIndex(where: { $0.id == id }) else { return }
+        guard value.isFinite else { return }
         let clamped = min(max(value, 0), 1)
         displays[index].brightness = clamped
         if displays[index].isBuiltIn {
